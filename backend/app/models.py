@@ -37,6 +37,11 @@ class RunStatus(str, Enum):
     cancelled = 'cancelled'
 
 
+class RegionExtractionMode(str, Enum):
+    text = 'text'
+    dom = 'dom'
+
+
 class TaskCreateRequest(ApiModel):
     inputUrl: HttpUrl
     mode: CrawlMode
@@ -138,11 +143,21 @@ class RegionBounds(ApiModel):
     height: float = Field(gt=1)
 
 
+class DomFieldRule(ApiModel):
+    name: str = Field(min_length=1)
+    selector: str = Field(min_length=1)
+    type: str = Field(default='text', pattern='^(text|attr|html)$')
+    attr: str | None = None
+
+
 class RegionExtractRequest(ApiModel):
     url: HttpUrl
     region: RegionBounds
     userPrompt: str = Field(min_length=1)
     llm: LlmProviderConfig
+    extractionMode: RegionExtractionMode = RegionExtractionMode.text
+    fieldRules: list[DomFieldRule] = Field(default_factory=list)
+    useLlm: bool = True
     viewportWidth: int = Field(default=1366, ge=320, le=2560)
     viewportHeight: int = Field(default=900, ge=320, le=2560)
     waitMs: int = Field(default=800, ge=0, le=10000)
@@ -158,3 +173,4 @@ class RegionExtractResponse(ApiModel):
     model: str
     rawModelOutput: str
     parsedJson: Any
+    sourcePayload: Any

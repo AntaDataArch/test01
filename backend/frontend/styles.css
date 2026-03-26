@@ -81,6 +81,16 @@ h3 {
   gap: 8px;
 }
 
+.inline-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+#presetSelect {
+  flex: 1;
+}
+
 .button-row {
   display: flex;
   gap: 8px;
@@ -100,6 +110,69 @@ h3 {
 .primary-btn:disabled {
   background: #93c5fd;
   cursor: not-allowed;
+}
+
+.secondary-btn {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 9px 10px;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.danger-btn {
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 9px 10px;
+  background: #fff1f2;
+  color: #be123c;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.radio-item,
+.checkbox-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.checkbox-item {
+  margin-top: 8px;
+}
+
+.dom-rules {
+  margin-top: 8px;
+  border: 1px solid #dbe2f0;
+  border-radius: 8px;
+  padding: 8px;
+  background: #f8fafc;
+}
+
+.dom-header {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.rule-row {
+  display: grid;
+  grid-template-columns: 110px 1fr 90px 80px 80px;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.rule-row .text-input {
+  padding: 6px 8px;
+  font-size: 13px;
+}
+
+.rule-row .danger-btn {
+  padding: 6px 8px;
 }
 
 .status-text {

@@ -161,6 +161,12 @@
   "url": "https://example.com",
   "region": {"x": 120, "y": 220, "width": 860, "height": 420},
   "userPrompt": "提取该区域中的标题、链接、摘要，返回 JSON 数组",
+  "extractionMode": "dom",
+  "fieldRules": [
+    {"name": "title", "selector": ".card .title", "type": "text"},
+    {"name": "url", "selector": ".card a", "type": "attr", "attr": "href"}
+  ],
+  "useLlm": true,
   "viewportWidth": 1366,
   "viewportHeight": 900,
   "waitMs": 1000,
@@ -187,13 +193,16 @@
   "llmUsed": true,
   "model": "gpt-4o-mini",
   "rawModelOutput": "{...}",
-  "parsedJson": []
+  "parsedJson": [],
+  "sourcePayload": []
 }
 ```
 
 说明：
 - `llm.baseUrl` 支持可配置 OpenAI 兼容地址，可对接不同模型网关。
 - 后端先在页面中按区域提取可见文本，再将文本和提示词交给大模型抽取结构化 JSON。
+- 当 `extractionMode=dom` 时，后端会按 `fieldRules` 在区域内做字段级 DOM 抽取，得到更稳定的结构化源数据。
+- 当 `useLlm=false` 时，接口不会调用大模型，`parsedJson` 直接返回源数据（用于无模型预览和规则调试）。
 
 ## 4. 抓取执行
 

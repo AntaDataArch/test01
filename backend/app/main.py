@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 
 from fastapi import FastAPI, HTTPException
@@ -18,6 +19,7 @@ from .models import (
     RunResponse,
     RunResultResponse,
     RunStatus,
+    RegionExtractionMode,
     SelectorPreviewRequest,
     SelectorPreviewResponse,
     TaskCreateRequest,
@@ -35,7 +37,7 @@ from .repository import (
     update_task_plan,
 )
 from .services.crawler import crawl_with_playwright, extract_preview
-from .services.crawler import get_page_snapshot, get_region_text
+from .services.crawler import get_page_snapshot, get_region_dom_fields, get_region_text
 from .services.llm import extract_region_with_llm
 from .services.planner import plan_from_prompt
 
@@ -98,16 +100,57 @@ async def api_region_snapshot(payload: PageSnapshotRequest) -> PageSnapshotRespo
 @app.post('/api/region/extract', response_model=RegionExtractResponse)
 async def api_region_extract(payload: RegionExtractRequest) -> RegionExtractResponse:
     region_data = payload.region.model_dump()
-    region_result = await get_region_text(
-        url=str(payload.url),
-        region=region_data,
-        viewport_width=payload.viewportWidth,
-        viewport_height=payload.viewportHeight,
-        wait_ms=payload.waitMs,
-        max_elements=payload.maxElements,
-    )
-    region_text = region_result['text']
-    source_element_count = region_result['sourceElementCount']
+    extracted_text = ''
+    source_payload: object = None
+    model_input = ''
+
+    if payload.extractionMode == RegionExtractionMode.dom:
+        if not payload.fieldRules:
+            raise HTTPException(
+                status_code=400,
+                detail='fieldRules is required when extractionMode=dom',
+            )
+        dom_result = await get_region_dom_fields(
+            url=str(payload.url),
+            region=region_data,
+            field_rules=[rule.model_dump() for rule in payload.fieldRules],
+            viewport_width=payload.viewportWidth,
+            viewport_height=payload.viewportHeight,
+            wait_ms=payload.waitMs,
+            max_elements=payload.maxElements,
+        )
+        source_element_count = dom_result['sourceElementCount']
+        source_payload = dom_result['rows']
+        extracted_text = '\n'.join(
+            json.dumps(row, ensure_ascii=False) for row in dom_result['rows']
+        )
+        model_input = json.dumps(dom_result['rows'], ensure_ascii=False)
+    else:
+        region_result = await get_region_text(
+            url=str(payload.url),
+            region=region_data,
+            viewport_width=payload.viewportWidth,
+            viewport_height=payload.viewportHeight,
+            wait_ms=payload.waitMs,
+            max_elements=payload.maxElements,
+        )
+        extracted_text = region_result['text']
+        source_element_count = region_result['sourceElementCount']
+        source_payload = extracted_text
+        model_input = extracted_text
+
+    if not payload.useLlm:
+        return RegionExtractResponse(
+            url=str(payload.url),
+            region=payload.region,
+            extractedText=extracted_text,
+            sourceElementCount=source_element_count,
+            llmUsed=False,
+            model='disabled',
+            rawModelOutput='',
+            parsedJson=source_payload,
+            sourcePayload=source_payload,
+        )
 
     try:
         llm_result = await extract_region_with_llm(
@@ -119,7 +162,7 @@ async def api_region_extract(payload: RegionExtractRequest) -> RegionExtractResp
             system_prompt=payload.llm.systemPrompt,
             page_url=str(payload.url),
             user_prompt=payload.userPrompt,
-            region_text=region_text,
+            region_text=model_input,
         )
     except Exception as exc:
         raise HTTPException(
@@ -129,12 +172,13 @@ async def api_region_extract(payload: RegionExtractRequest) -> RegionExtractResp
     return RegionExtractResponse(
         url=str(payload.url),
         region=payload.region,
-        extractedText=region_text,
+        extractedText=extracted_text,
         sourceElementCount=source_element_count,
         llmUsed=True,
         model=llm_result['model'],
         rawModelOutput=llm_result['rawModelOutput'],
         parsedJson=llm_result['parsedJson'],
+        sourcePayload=source_payload,
     )
 
 

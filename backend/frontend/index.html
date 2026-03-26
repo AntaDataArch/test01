@@ -27,6 +27,15 @@
         </div>
 
         <h2>模型配置</h2>
+        <label class="field-label" for="presetSelect">模型预设</label>
+        <div class="inline-row">
+          <select id="presetSelect" class="text-input"></select>
+          <button id="savePresetButton" class="secondary-btn" type="button">保存预设</button>
+          <button id="deletePresetButton" class="danger-btn" type="button">删除</button>
+        </div>
+
+        <label class="field-label" for="presetName">预设名称</label>
+        <input id="presetName" class="text-input" type="text" placeholder="例如：openai-prod" />
         <label class="field-label" for="baseUrl">模型地址（OpenAI 兼容）</label>
         <input id="baseUrl" class="text-input" type="text" placeholder="https://api.openai.com/v1" />
 
@@ -60,6 +69,30 @@
           placeholder="请抽取该区域中的文章标题、链接、发布时间，返回 JSON 数组。"
         ></textarea>
 
+        <h2>抽取模式</h2>
+        <div class="inline-row">
+          <label class="radio-item">
+            <input id="modeText" name="extractionMode" type="radio" value="text" checked />
+            文本模式
+          </label>
+          <label class="radio-item">
+            <input id="modeDom" name="extractionMode" type="radio" value="dom" />
+            DOM 精准模式
+          </label>
+        </div>
+        <label class="checkbox-item">
+          <input id="useLlm" type="checkbox" checked />
+          启用大模型整理 JSON
+        </label>
+
+        <div id="domRulesPanel" class="dom-rules hidden">
+          <div class="inline-row dom-header">
+            <span>DOM 字段规则</span>
+            <button id="addRuleButton" class="secondary-btn" type="button">新增字段</button>
+          </div>
+          <div id="rulesContainer"></div>
+        </div>
+
         <div class="button-row">
           <button id="loadPageButton" class="primary-btn" type="button">加载页面快照</button>
           <button id="extractButton" class="primary-btn" type="button" disabled>
@@ -87,6 +120,8 @@
         <pre id="resultJson" class="result-json">{}</pre>
         <h3>区域文本（用于模型）</h3>
         <pre id="sourceText" class="source-text"></pre>
+        <h3>源载荷（DOM/文本）</h3>
+        <pre id="sourcePayload" class="source-text"></pre>
       </section>
     </main>
     <script src="/frontend/app.js" defer></script>

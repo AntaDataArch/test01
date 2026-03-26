@@ -139,6 +139,101 @@ async def get_region_text(
     }
 
 
+async def get_region_dom_fields(
+    url: str,
+    region: dict[str, float],
+    field_rules: list[dict[str, Any]],
+    viewport_width: int,
+    viewport_height: int,
+    wait_ms: int,
+    max_elements: int,
+) -> dict[str, Any]:
+    async with async_playwright() as playwright:
+        browser = await playwright.chromium.launch(headless=True)
+        context = await browser.new_context(
+            viewport={'width': viewport_width, 'height': viewport_height}
+        )
+        page = await context.new_page()
+        await page.goto(url, wait_until='domcontentloaded', timeout=60000)
+        if wait_ms > 0:
+            await page.wait_for_timeout(wait_ms)
+
+        extracted = await page.evaluate(
+            '''
+            ({ region, fieldRules, maxElements }) => {
+              const intersects = (rect, box) => {
+                const xOverlap =
+                  rect.left < box.x + box.width &&
+                  rect.right > box.x
+                const yOverlap =
+                  rect.top < box.y + box.height &&
+                  rect.bottom > box.y
+                return xOverlap && yOverlap
+              }
+              const output = {}
+              for (const rule of fieldRules) {
+                const nodes = Array.from(document.querySelectorAll(rule.selector))
+                const values = []
+                for (const node of nodes) {
+                  const rect = node.getBoundingClientRect()
+                  if (rect.width <= 1 || rect.height <= 1) {
+                    continue
+                  }
+                  if (!intersects(rect, region)) {
+                    continue
+                  }
+                  let value = null
+                  if (rule.type === 'attr') {
+                    const attrName = rule.attr || 'href'
+                    value = node.getAttribute(attrName)
+                  } else if (rule.type === 'html') {
+                    value = node.innerHTML
+                  } else {
+                    value = node.innerText
+                  }
+                  if (typeof value === 'string') {
+                    const normalized = value.trim()
+                    if (normalized) {
+                      values.push(normalized)
+                    }
+                  }
+                  if (values.length >= maxElements) {
+                    break
+                  }
+                }
+                output[rule.name] = values
+              }
+              return output
+            }
+            ''',
+            {
+                'region': region,
+                'fieldRules': field_rules,
+                'maxElements': max_elements,
+            },
+        )
+
+        await context.close()
+        await browser.close()
+
+    row_count = max((len(values) for values in extracted.values()), default=0)
+    rows: list[dict[str, Any]] = []
+    for index in range(row_count):
+        row: dict[str, Any] = {}
+        for field_name, values in extracted.items():
+            value = values[index] if index < len(values) else None
+            if isinstance(value, str) and value.startswith('/'):
+                value = urljoin(url, value)
+            row[field_name] = value
+        rows.append(row)
+
+    return {
+        'fields': extracted,
+        'rows': rows,
+        'sourceElementCount': sum(len(values) for values in extracted.values()),
+    }
+
+
 async def crawl_with_playwright(
     url: str,
     selector_spec: dict[str, Any],
