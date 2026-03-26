@@ -1,0 +1,198 @@
+# 后端 API 设计（FastAPI + Playwright）
+
+本文档对应最小可运行版本，覆盖：
+- 任务创建
+- LLM 规划（占位实现）
+- 选择器预览
+- 运行抓取
+- 获取结果 JSON
+
+## 1. 通用约定
+
+- Base URL: `http://127.0.0.1:8000`
+- Content-Type: `application/json`
+- 时间字段使用 ISO 8601（UTC）
+- ID 使用前缀 + UUID，例如 `task_xxx`, `run_xxx`
+
+## 2. 任务管理
+
+## 2.1 创建任务
+
+`POST /api/tasks`
+
+请求体：
+
+```json
+{
+  "inputUrl": "https://example.com",
+  "mode": "list",
+  "schema": {
+    "title": {"type": "string", "required": true}
+  },
+  "selectorSpec": {},
+  "runtimeConfig": {}
+}
+```
+
+返回：
+
+```json
+{
+  "id": "task_xxx",
+  "inputUrl": "https://example.com/",
+  "mode": "list",
+  "schema": {},
+  "selectorSpec": {},
+  "runtimeConfig": {},
+  "status": "draft",
+  "createdAt": "2026-03-26T00:00:00+00:00",
+  "updatedAt": "2026-03-26T00:00:00+00:00"
+}
+```
+
+## 2.2 获取任务
+
+`GET /api/tasks/{taskId}`
+
+## 3. 规划与选区
+
+## 3.1 任务规划（LLM 占位实现）
+
+`POST /api/tasks/{taskId}/plan`
+
+请求体：
+
+```json
+{
+  "prompt": "抓取新闻列表，支持翻页，字段包括标题和链接"
+}
+```
+
+返回：
+
+```json
+{
+  "taskId": "task_xxx",
+  "recommendedMode": "list_pagination",
+  "schema": {},
+  "selectorSpec": {},
+  "notes": []
+}
+```
+
+说明：
+- 当前为规则+关键词规划器，后续可替换成真实大模型调用。
+- 会将规划结果写回 `crawl_tasks`（mode/schema/selectorSpec）。
+
+## 3.2 选择器预览
+
+`POST /api/tasks/{taskId}/selector/preview`
+
+请求体：
+
+```json
+{
+  "selectorSpec": {
+    "container": {"selector": "article"},
+    "fields": [
+      {"name": "title", "selector": "h2", "type": "text"},
+      {"name": "url", "selector": "a", "type": "attr", "attr": "href"}
+    ]
+  },
+  "maxItems": 20
+}
+```
+
+返回：
+
+```json
+{
+  "taskId": "task_xxx",
+  "itemCount": 10,
+  "items": [
+    {"title": "xxx", "url": "https://example.com/a"}
+  ]
+}
+```
+
+说明：
+- 如果请求未传 `selectorSpec`，则使用任务里已保存的规则。
+- 仅预览单页，便于前端即时校验规则。
+
+## 4. 抓取执行
+
+## 4.1 创建并执行抓取
+
+`POST /api/tasks/{taskId}/run`
+
+请求体：
+
+```json
+{
+  "maxPages": 3,
+  "maxItemsPerPage": 50
+}
+```
+
+返回：
+
+```json
+{
+  "id": "run_xxx",
+  "taskId": "task_xxx",
+  "status": "success",
+  "progress": 100,
+  "stats": {
+    "maxPages": 3,
+    "maxItemsPerPage": 50,
+    "pageCount": 3,
+    "itemCount": 120,
+    "phase": "done"
+  },
+  "errorMessage": null,
+  "startedAt": "2026-03-26T00:00:00+00:00",
+  "finishedAt": "2026-03-26T00:01:00+00:00",
+  "createdAt": "2026-03-26T00:00:00+00:00",
+  "updatedAt": "2026-03-26T00:01:00+00:00"
+}
+```
+
+说明：
+- 当前实现是“同步执行后返回最终状态”，适合 MVP。
+- 后续可替换成异步队列（Redis + Worker）。
+
+## 4.2 查询运行状态
+
+`GET /api/runs/{runId}`
+
+## 4.3 查询运行结果
+
+`GET /api/runs/{runId}/result`
+
+返回：
+
+```json
+{
+  "runId": "run_xxx",
+  "taskId": "task_xxx",
+  "itemCount": 120,
+  "items": []
+}
+```
+
+## 4.4 查询任务最近一次结果
+
+`GET /api/tasks/{taskId}/result/latest`
+
+## 5. 错误码（MVP）
+
+- `400` 参数错误/selector 为空
+- `404` task 或 run 不存在
+- `500` 抓取执行异常（写入 run.errorMessage）
+
+## 6. 后续扩展建议
+
+- 增加模板接口：`/api/templates`
+- 增加 Webhook 回调
+- 增加任务取消：`POST /api/runs/{runId}/cancel`
+- 接入真实 LLM（规划、选择器修复、字段语义映射）
