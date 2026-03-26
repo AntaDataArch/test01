@@ -10,9 +10,9 @@ def plan_from_prompt(prompt: str, fallback_url: str) -> dict[str, Any]:
     mode = CrawlMode.list
     if any(keyword in lowered for keyword in ['翻页', 'pagination', 'next page']):
         mode = CrawlMode.list_pagination
-    if any(keyword in lowered for keyword in ['详情', 'detail']):
+    elif any(keyword in lowered for keyword in ['详情', 'detail']):
         mode = CrawlMode.list_detail
-    if any(keyword in lowered for keyword in ['表格', 'table']):
+    elif any(keyword in lowered for keyword in ['表格', 'table']):
         mode = CrawlMode.table
 
     schema: dict[str, Any] = {

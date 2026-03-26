@@ -55,63 +55,66 @@ async def crawl_with_playwright(
 
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch(headless=True)
-        context = await browser.new_context()
-        page = await context.new_page()
-        await page.goto(url, wait_until='domcontentloaded', timeout=45000)
+        context = None
+        try:
+            context = await browser.new_context()
+            page = await context.new_page()
+            await page.goto(url, wait_until='domcontentloaded', timeout=45000)
 
-        current_page_index = 1
-        while current_page_index <= max_pages:
-            await page.wait_for_timeout(600)
-            records = await _extract_records(
-                page=page,
-                page_url=page.url,
-                container_selector=container_selector,
-                field_specs=field_specs,
-                max_items_per_page=max_items_per_page,
-            )
-
-            unique_records: list[dict[str, Any]] = []
-            for record in records:
-                item_hash = _stable_hash(record['data'])
-                if item_hash in seen_hashes:
-                    continue
-                seen_hashes.add(item_hash)
-                unique_records.append(
-                    {
-                        'pageIndex': current_page_index,
-                        'sourceUrl': record['sourceUrl'],
-                        'data': record['data'],
-                        'hash': item_hash,
-                    }
+            current_page_index = 1
+            while current_page_index <= max_pages:
+                await page.wait_for_timeout(600)
+                records = await _extract_records(
+                    page=page,
+                    page_url=page.url,
+                    container_selector=container_selector,
+                    field_specs=field_specs,
+                    max_items_per_page=max_items_per_page,
                 )
 
-            pages.append(
-                {
-                    'pageIndex': current_page_index,
-                    'pageUrl': page.url,
-                    'itemCount': len(unique_records),
-                    'status': 'ok',
-                }
-            )
-            all_items.extend(unique_records)
+                unique_records: list[dict[str, Any]] = []
+                for record in records:
+                    item_hash = _stable_hash(record['data'])
+                    if item_hash in seen_hashes:
+                        continue
+                    seen_hashes.add(item_hash)
+                    unique_records.append(
+                        {
+                            'pageIndex': current_page_index,
+                            'sourceUrl': record['sourceUrl'],
+                            'data': record['data'],
+                            'hash': item_hash,
+                        }
+                    )
 
-            if current_page_index >= max_pages:
-                break
+                pages.append(
+                    {
+                        'pageIndex': current_page_index,
+                        'pageUrl': page.url,
+                        'itemCount': len(unique_records),
+                        'status': 'ok',
+                    }
+                )
+                all_items.extend(unique_records)
 
-            next_node = page.locator(pagination_selector).first
-            if await next_node.count() == 0:
-                break
+                if current_page_index >= max_pages:
+                    break
 
-            try:
-                await next_node.click(timeout=5000)
-                await page.wait_for_load_state('domcontentloaded', timeout=15000)
-            except Exception:
-                break
+                next_node = page.locator(pagination_selector).first
+                if await next_node.count() == 0:
+                    break
 
-            current_page_index += 1
+                try:
+                    await next_node.click(timeout=5000)
+                    await page.wait_for_load_state('domcontentloaded', timeout=15000)
+                except Exception:
+                    break
 
-        await context.close()
-        await browser.close()
+                current_page_index += 1
+        finally:
+            if context is not None:
+                await context.close()
+            await browser.close()
 
     return {
         'pages': pages,

@@ -90,36 +90,6 @@ def get_task(task_id: str) -> TaskResponse:
     )
 
 
-def update_task_spec(
-    task_id: str,
-    schema: dict[str, Any],
-    selector_spec: dict[str, Any],
-) -> TaskResponse:
-    now = _now_iso()
-    with get_connection() as connection:
-        updated = connection.execute(
-            '''
-            UPDATE crawl_tasks
-            SET schema_json = ?,
-                selector_spec_json = ?,
-                status = ?,
-                updated_at = ?
-            WHERE id = ?
-            ''',
-            (
-                _to_json(schema),
-                _to_json(selector_spec),
-                TaskStatus.planned.value,
-                now,
-                task_id,
-            ),
-        )
-        if updated.rowcount == 0:
-            raise KeyError(f'Task not found: {task_id}')
-
-    return get_task(task_id)
-
-
 def update_task_plan(
     task_id: str,
     *,
