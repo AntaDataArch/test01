@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import base64
 from typing import Any
 from urllib.parse import urljoin
 
@@ -31,6 +32,111 @@ async def extract_preview(
         max_items_per_page=max_items,
     )
     return [item['data'] for item in result['items']]
+
+
+async def get_page_snapshot(
+    url: str,
+    viewport_width: int,
+    viewport_height: int,
+    wait_ms: int,
+) -> dict[str, Any]:
+    async with async_playwright() as playwright:
+        browser = await playwright.chromium.launch(headless=True)
+        context = await browser.new_context(
+            viewport={'width': viewport_width, 'height': viewport_height}
+        )
+        page = await context.new_page()
+        await page.goto(url, wait_until='domcontentloaded', timeout=60000)
+        if wait_ms > 0:
+            await page.wait_for_timeout(wait_ms)
+        png_bytes = await page.screenshot(full_page=False, type='png')
+        await context.close()
+        await browser.close()
+
+    return {
+        'url': url,
+        'imageBase64': base64.b64encode(png_bytes).decode('ascii'),
+        'width': viewport_width,
+        'height': viewport_height,
+    }
+
+
+async def get_region_text(
+    url: str,
+    region: dict[str, float],
+    viewport_width: int,
+    viewport_height: int,
+    wait_ms: int,
+    max_elements: int,
+) -> dict[str, Any]:
+    async with async_playwright() as playwright:
+        browser = await playwright.chromium.launch(headless=True)
+        context = await browser.new_context(
+            viewport={'width': viewport_width, 'height': viewport_height}
+        )
+        page = await context.new_page()
+        await page.goto(url, wait_until='domcontentloaded', timeout=60000)
+        if wait_ms > 0:
+            await page.wait_for_timeout(wait_ms)
+
+        in_view_texts = await page.evaluate(
+            '''
+            ({ region, maxElements }) => {
+              const doc = document
+              const all = Array.from(
+                doc.querySelectorAll(
+                  'h1,h2,h3,h4,h5,h6,p,li,td,th,a,span,div,article,section'
+                )
+              )
+              const intersects = (rect, box) => {
+                const xOverlap =
+                  rect.left < box.x + box.width &&
+                  rect.right > box.x
+                const yOverlap =
+                  rect.top < box.y + box.height &&
+                  rect.bottom > box.y
+                return xOverlap && yOverlap
+              }
+              const output = []
+              for (const element of all) {
+                const rect = element.getBoundingClientRect()
+                if (rect.width <= 1 || rect.height <= 1) {
+                  continue
+                }
+                if (!intersects(rect, region)) {
+                  continue
+                }
+                const text = (element.innerText || '').trim()
+                if (!text) {
+                  continue
+                }
+                output.push(text)
+                if (output.length >= maxElements) {
+                  break
+                }
+              }
+              return output
+            }
+            ''',
+            {'region': region, 'maxElements': max_elements},
+        )
+
+        await context.close()
+        await browser.close()
+
+    deduplicated: list[str] = []
+    seen: set[str] = set()
+    for text in in_view_texts:
+        key = ' '.join(text.split())
+        if key in seen:
+            continue
+        seen.add(key)
+        deduplicated.append(text)
+
+    return {
+        'text': '\n'.join(deduplicated),
+        'sourceElementCount': len(deduplicated),
+    }
 
 
 async def crawl_with_playwright(

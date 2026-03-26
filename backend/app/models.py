@@ -106,3 +106,55 @@ class RunResultResponse(ApiModel):
     taskId: str
     itemCount: int
     items: list[dict[str, Any]]
+
+
+class LlmProviderConfig(ApiModel):
+    baseUrl: str = Field(min_length=1)
+    apiKey: str | None = None
+    modelName: str = Field(min_length=1, alias='model')
+    temperature: float = Field(default=0.1, ge=0.0, le=2.0)
+    maxTokens: int = Field(default=1200, ge=128, le=32000)
+    systemPrompt: str | None = None
+
+
+class PageSnapshotRequest(ApiModel):
+    url: HttpUrl
+    viewportWidth: int = Field(default=1366, ge=320, le=2560)
+    viewportHeight: int = Field(default=900, ge=320, le=2560)
+    waitMs: int = Field(default=800, ge=0, le=10000)
+
+
+class PageSnapshotResponse(ApiModel):
+    url: str
+    imageBase64: str
+    width: int
+    height: int
+
+
+class RegionBounds(ApiModel):
+    x: float = Field(ge=0)
+    y: float = Field(ge=0)
+    width: float = Field(gt=1)
+    height: float = Field(gt=1)
+
+
+class RegionExtractRequest(ApiModel):
+    url: HttpUrl
+    region: RegionBounds
+    userPrompt: str = Field(min_length=1)
+    llm: LlmProviderConfig
+    viewportWidth: int = Field(default=1366, ge=320, le=2560)
+    viewportHeight: int = Field(default=900, ge=320, le=2560)
+    waitMs: int = Field(default=800, ge=0, le=10000)
+    maxElements: int = Field(default=200, ge=1, le=1000)
+
+
+class RegionExtractResponse(ApiModel):
+    url: str
+    region: RegionBounds
+    extractedText: str
+    sourceElementCount: int
+    llmUsed: bool
+    model: str
+    rawModelOutput: str
+    parsedJson: Any

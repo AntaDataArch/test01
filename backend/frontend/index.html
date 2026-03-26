@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LLM 区域抽取工作台</title>
+    <link rel="stylesheet" href="/frontend/styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="left-panel">
+        <h1>LLM 区域抽取工作台</h1>
+        <p class="muted">配置模型地址、提示词并在页面快照上框选区域。</p>
+
+        <label class="field-label" for="targetUrl">目标网址</label>
+        <input id="targetUrl" class="text-input" type="url" placeholder="https://example.com" />
+
+        <div class="grid-two">
+          <div>
+            <label class="field-label" for="viewportWidth">宽度</label>
+            <input id="viewportWidth" class="text-input" type="number" value="1366" min="320" max="2560" />
+          </div>
+          <div>
+            <label class="field-label" for="viewportHeight">高度</label>
+            <input id="viewportHeight" class="text-input" type="number" value="900" min="320" max="2560" />
+          </div>
+        </div>
+
+        <h2>模型配置</h2>
+        <label class="field-label" for="baseUrl">模型地址（OpenAI 兼容）</label>
+        <input id="baseUrl" class="text-input" type="text" placeholder="https://api.openai.com/v1" />
+
+        <label class="field-label" for="apiKey">API Key（可选）</label>
+        <input id="apiKey" class="text-input" type="password" placeholder="sk-..." />
+
+        <div class="grid-two">
+          <div>
+            <label class="field-label" for="model">模型名称</label>
+            <input id="model" class="text-input" type="text" placeholder="gpt-4o-mini" />
+          </div>
+          <div>
+            <label class="field-label" for="temperature">温度</label>
+            <input id="temperature" class="text-input" type="number" value="0.1" step="0.1" min="0" max="2" />
+          </div>
+        </div>
+
+        <label class="field-label" for="systemPrompt">System Prompt（可选）</label>
+        <textarea
+          id="systemPrompt"
+          class="text-area"
+          rows="3"
+          placeholder="你是数据抽取助手，请返回可解析 JSON。"
+        ></textarea>
+
+        <label class="field-label" for="userPrompt">用户提示词（必填）</label>
+        <textarea
+          id="userPrompt"
+          class="text-area"
+          rows="5"
+          placeholder="请抽取该区域中的文章标题、链接、发布时间，返回 JSON 数组。"
+        ></textarea>
+
+        <div class="button-row">
+          <button id="loadPageButton" class="primary-btn" type="button">加载页面快照</button>
+          <button id="extractButton" class="primary-btn" type="button" disabled>
+            抽取选中区域数据
+          </button>
+        </div>
+
+        <p id="statusText" class="status-text"></p>
+      </section>
+
+      <section class="center-panel">
+        <div class="preview-header">
+          <span>页面快照（拖拽框选）</span>
+          <span id="regionText" class="muted">未选择区域</span>
+        </div>
+        <div id="snapshotContainer" class="snapshot-container">
+          <img id="snapshotImage" alt="网页快照" />
+          <div id="selectionBox" class="selection-box hidden"></div>
+          <div id="emptyHint" class="empty-hint">请先输入网址并点击“加载页面快照”</div>
+        </div>
+      </section>
+
+      <section class="right-panel">
+        <h2>抽取结果 JSON</h2>
+        <pre id="resultJson" class="result-json">{}</pre>
+        <h3>区域文本（用于模型）</h3>
+        <pre id="sourceText" class="source-text"></pre>
+      </section>
+    </main>
+    <script src="/frontend/app.js" defer></script>
+  </body>
+</html>

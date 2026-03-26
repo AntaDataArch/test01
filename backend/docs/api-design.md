@@ -6,6 +6,7 @@
 - 选择器预览
 - 运行抓取
 - 获取结果 JSON
+- 区域框选 + 大模型抽取
 
 ## 1. 通用约定
 
@@ -118,6 +119,81 @@
 说明：
 - 如果请求未传 `selectorSpec`，则使用任务里已保存的规则。
 - 仅预览单页，便于前端即时校验规则。
+
+## 3.3 页面快照（用于前端框选）
+
+`POST /api/region/snapshot`
+
+请求体：
+
+```json
+{
+  "url": "https://example.com",
+  "viewportWidth": 1366,
+  "viewportHeight": 900,
+  "waitMs": 1000
+}
+```
+
+返回：
+
+```json
+{
+  "url": "https://example.com",
+  "imageBase64": "<base64 png>",
+  "width": 1366,
+  "height": 900
+}
+```
+
+说明：
+- 后端通过 Playwright 打开页面并截取可视区域快照。
+- 前端基于快照进行拖拽框选，得到像素坐标区域。
+
+## 3.4 指定区域 + 大模型抽取
+
+`POST /api/region/extract`
+
+请求体：
+
+```json
+{
+  "url": "https://example.com",
+  "region": {"x": 120, "y": 220, "width": 860, "height": 420},
+  "userPrompt": "提取该区域中的标题、链接、摘要，返回 JSON 数组",
+  "viewportWidth": 1366,
+  "viewportHeight": 900,
+  "waitMs": 1000,
+  "maxElements": 300,
+  "llm": {
+    "baseUrl": "https://api.openai.com/v1",
+    "apiKey": "sk-***",
+    "model": "gpt-4o-mini",
+    "temperature": 0.1,
+    "maxTokens": 1600,
+    "systemPrompt": "你是数据抽取助手，仅返回 JSON。"
+  }
+}
+```
+
+返回：
+
+```json
+{
+  "url": "https://example.com",
+  "region": {"x": 120, "y": 220, "width": 860, "height": 420},
+  "extractedText": "....",
+  "sourceElementCount": 38,
+  "llmUsed": true,
+  "model": "gpt-4o-mini",
+  "rawModelOutput": "{...}",
+  "parsedJson": []
+}
+```
+
+说明：
+- `llm.baseUrl` 支持可配置 OpenAI 兼容地址，可对接不同模型网关。
+- 后端先在页面中按区域提取可见文本，再将文本和提示词交给大模型抽取结构化 JSON。
 
 ## 4. 抓取执行
 

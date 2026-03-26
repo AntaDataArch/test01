@@ -5,6 +5,7 @@
 - 数据库表结构（`db/schema.sql`）
 - FastAPI 接口（任务、规划、预览、运行、结果）
 - Playwright 抓取执行器（同步最小版）
+- 前端交互页面（模型配置 + 区域框选 + LLM 抽取）
 
 ## 1. 目录结构
 
@@ -23,6 +24,10 @@ backend/
     schema.sql
   docs/
     api-design.md
+  frontend/
+    index.html
+    app.js
+    styles.css
   requirements.txt
 ```
 
@@ -45,10 +50,25 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 启动后访问：
 
+- 前端工作台: `http://127.0.0.1:8000/ui`
 - Swagger: `http://127.0.0.1:8000/docs`
 - 健康检查: `http://127.0.0.1:8000/health`
 
-## 4. 快速调用示例
+## 4. 前端区域抽取工作流
+
+1. 打开 `/ui`
+2. 配置：
+   - 目标网址
+   - 模型地址（OpenAI 兼容，例如 `https://api.openai.com/v1`）
+   - API Key（可选）
+   - 模型名称（如 `gpt-4o-mini`）
+   - 用户提示词（例如“抽取标题和链接，返回 JSON 数组”）
+3. 点击“加载页面快照”
+4. 在中间快照区域拖拽框选目标区域
+5. 点击“抽取选中区域数据”
+6. 右侧查看 `parsedJson` 与区域原始文本
+
+## 5. 快速调用示例
 
 ### 4.1 创建任务
 
@@ -86,7 +106,7 @@ curl -s -X POST "http://127.0.0.1:8000/api/tasks/<TASK_ID>/run" \
 curl -s "http://127.0.0.1:8000/api/runs/<RUN_ID>/result"
 ```
 
-## 5. 说明
+## 6. 说明
 
 - 当前为 MVP 骨架：
   - `/plan` 使用规则逻辑模拟 LLM 规划

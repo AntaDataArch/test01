@@ -3,11 +3,17 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 
+from .config import FRONTEND_DIR
 from .db import init_database
 from .models import (
+    PageSnapshotRequest,
+    PageSnapshotResponse,
     PlanRequest,
     PlanResponse,
+    RegionExtractRequest,
+    RegionExtractResponse,
     RunCreateRequest,
     RunResponse,
     RunResultResponse,
@@ -29,6 +35,8 @@ from .repository import (
     update_task_plan,
 )
 from .services.crawler import crawl_with_playwright, extract_preview
+from .services.crawler import get_page_snapshot, get_region_text
+from .services.llm import extract_region_with_llm
 from .services.planner import plan_from_prompt
 
 app = FastAPI(
@@ -46,6 +54,88 @@ def on_startup() -> None:
 @app.get('/health')
 def health() -> dict[str, str]:
     return {'status': 'ok'}
+
+
+@app.get('/')
+def frontend_index() -> FileResponse:
+    return FileResponse(FRONTEND_DIR / 'index.html')
+
+
+@app.get('/ui')
+def frontend_ui() -> FileResponse:
+    return FileResponse(FRONTEND_DIR / 'index.html')
+
+
+@app.get('/frontend/app.js')
+def frontend_js() -> FileResponse:
+    return FileResponse(
+        FRONTEND_DIR / 'app.js',
+        media_type='application/javascript',
+    )
+
+
+@app.get('/frontend/styles.css')
+def frontend_css() -> FileResponse:
+    return FileResponse(FRONTEND_DIR / 'styles.css', media_type='text/css')
+
+
+@app.post('/api/region/snapshot', response_model=PageSnapshotResponse)
+async def api_region_snapshot(payload: PageSnapshotRequest) -> PageSnapshotResponse:
+    snapshot = await get_page_snapshot(
+        url=str(payload.url),
+        viewport_width=payload.viewportWidth,
+        viewport_height=payload.viewportHeight,
+        wait_ms=payload.waitMs,
+    )
+    return PageSnapshotResponse(
+        url=snapshot['url'],
+        imageBase64=snapshot['imageBase64'],
+        width=snapshot['width'],
+        height=snapshot['height'],
+    )
+
+
+@app.post('/api/region/extract', response_model=RegionExtractResponse)
+async def api_region_extract(payload: RegionExtractRequest) -> RegionExtractResponse:
+    region_data = payload.region.model_dump()
+    region_result = await get_region_text(
+        url=str(payload.url),
+        region=region_data,
+        viewport_width=payload.viewportWidth,
+        viewport_height=payload.viewportHeight,
+        wait_ms=payload.waitMs,
+        max_elements=payload.maxElements,
+    )
+    region_text = region_result['text']
+    source_element_count = region_result['sourceElementCount']
+
+    try:
+        llm_result = await extract_region_with_llm(
+            base_url=payload.llm.baseUrl,
+            api_key=payload.llm.apiKey,
+            model=payload.llm.modelName,
+            temperature=payload.llm.temperature,
+            max_tokens=payload.llm.maxTokens,
+            system_prompt=payload.llm.systemPrompt,
+            page_url=str(payload.url),
+            user_prompt=payload.userPrompt,
+            region_text=region_text,
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f'LLM extraction failed: {exc}',
+        ) from exc
+    return RegionExtractResponse(
+        url=str(payload.url),
+        region=payload.region,
+        extractedText=region_text,
+        sourceElementCount=source_element_count,
+        llmUsed=True,
+        model=llm_result['model'],
+        rawModelOutput=llm_result['rawModelOutput'],
+        parsedJson=llm_result['parsedJson'],
+    )
 
 
 @app.post('/api/tasks', response_model=TaskResponse)
